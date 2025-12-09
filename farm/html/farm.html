@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧農場</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: "Microsoft JhengHei", "Heiti TC", sans-serif;
+            background-color: #aaccff; 
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        #ui-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            pointer-events: auto;
+            backdrop-filter: blur(5px);
+            max-width: 280px;
+        }
+        h1 {
+            margin: 0 0 15px 0;
+            font-size: 20px;
+            color: #2c3e50;
+            text-align: center;
+        }
+        .control-group {
+            margin-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+        .control-group:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+            font-size: 14px;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            font-size: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: bold;
+            width: 100%;
+            margin-bottom: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+            filter: brightness(1.1);
+        }
+        /* 灑水器開關樣式 */
+        #toggle-sprinkler.active {
+            background-color: #e74c3c;
+        }
+        
+        /* 天氣按鈕群組 */
+        .weather-buttons {
+            display: flex;
+            gap: 5px;
+        }
+        .weather-btn {
+            flex: 1;
+            font-size: 13px;
+            background-color: #95a5a6;
+            padding: 8px 5px;
+        }
+        .weather-btn.active {
+            background-color: #f39c12; /* 橘色表示選中 */
+            transform: scale(1.05);
+        }
+
+        .instructions {
+            margin-top: 15px;
+            font-size: 12px;
+            color: #7f8c8d;
+            line-height: 1.5;
+        }
+
+        /* 感測器資料面板 */
+        #sensor-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            backdrop-filter: blur(5px);
+            min-width: 220px;
+        }
+        .sensor-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .sensor-item:last-child {
+            border-bottom: none;
+        }
+        .sensor-label {
+            font-size: 14px;
+            color: #555;
+        }
+        .sensor-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .sensor-value.temperature {
+            color: #e74c3c;
+        }
+        .sensor-value.moisture {
+            color: #3498db;
+        }
+        .sensor-value.rain {
+            color: #9b59b6;
+        }
+        .sensor-value.weather {
+            font-size: 24px;
+        }
+
+        /* 連線狀態 */
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 15px;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+        .connection-status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .connection-status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        .status-dot.connected {
+            background: #28a745;
+            animation: pulse 1.5s infinite;
+        }
+        .status-dot.disconnected {
+            background: #dc3545;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* 自動模式開關 */
+        .auto-mode-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.3s;
+            border-radius: 26px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #27ae60;
+        }
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        /* 模擬按鈕 */
+        .simulate-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin-top: 10px;
+        }
+
+        /* 決策狀態 */
+        .decision-status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            text-align: center;
+        }
+        .decision-status.sprinkle {
+            background: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #90caf9;
+        }
+        .decision-status.no-sprinkle {
+            background: #fff3e0;
+            color: #e65100;
+            border: 1px solid #ffcc80;
+        }
+    </style>
+    <!-- 引入 Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- 引入 OrbitControls -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <div id="ui-container">
+        <h1>🌾 農場控制台</h1>
+        
+        <div class="connection-status disconnected" id="connection-status">
+            <span class="status-dot disconnected" id="status-dot"></span>
+            <span id="status-text">未連線</span>
+        </div>
+        
+        <div class="control-group">
+            <label>自動灌溉模式</label>
+            <div class="auto-mode-toggle">
+                <span style="font-size: 13px; color: #666;">手動 / 自動</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="auto-mode-toggle" checked onchange="toggleAutoMode(this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>設施控制</label>
+            <button id="toggle-sprinkler">💧 開啟灑水器</button>
+            <div class="decision-status no-sprinkle" id="decision-status">
+                系統待機中...
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>天氣控制 (手動)</label>
+            <div class="weather-buttons">
+                <button class="weather-btn active" onclick="setWeather('sunny', this)">☀️ 晴天</button>
+                <button class="weather-btn" onclick="setWeather('cloudy', this)">☁️ 陰天</button>
+                <button class="weather-btn" onclick="setWeather('rainy', this)">🌧️ 雨天</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>測試功能</label>
+            <button class="simulate-btn" onclick="requestSimulateData()">🎲 產生模擬資料</button>
+        </div>
+
+        <div class="instructions">
+            • 左鍵拖曳：旋轉視角<br>
+            • 滾輪滑動：縮放遠近<br>
+            • 右鍵拖曳：平移視角
+        </div>
+    </div>
+
+    <!-- 感測器資料面板 -->
+    <div id="sensor-panel">
+        <h1>📊 感測器數據</h1>
+        
+        <div class="sensor-item">
+            <span class="sensor-label">🌡️ 氣溫</span>
+            <span class="sensor-value temperature" id="temp-value">-- °C</span>
+        </div>
+        
+        <div class="sensor-item">
+            <span class="sensor-label">🌤️ 天氣</span>
+            <span class="sensor-value weather" id="weather-value">--</span>
+        </div>
+        
+        <div class="sensor-item">
+            <span class="sensor-label">💧 土壤濕度</span>
+            <span class="sensor-value moisture" id="moisture-value">-- %</span>
+        </div>
+        
+        <div class="sensor-item">
+            <span class="sensor-label">🌧️ 降雨機率</span>
+            <span class="sensor-value rain" id="rain-value">-- %</span>
+        </div>
+        
+        <div class="sensor-item">
+            <span class="sensor-label">🚿 灑水器</span>
+            <span class="sensor-value" id="sprinkler-status">關閉</span>
+        </div>
+        
+        <div class="sensor-item">
+            <span class="sensor-label">⏰ 最後更新</span>
+            <span class="sensor-value" id="last-update" style="font-size: 12px;">--</span>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        // ============== WebSocket 連接 ==============
+        let ws = null;
+        let reconnectInterval = null;
+        const WS_URL = 'ws://localhost:8765';
+
+        function connectWebSocket() {
+            if (ws && ws.readyState === WebSocket.OPEN) return;
+            
+            ws = new WebSocket(WS_URL);
+            
+            ws.onopen = function() {
+                console.log('[WebSocket] 已連接');
+                updateConnectionStatus(true);
+                if (reconnectInterval) {
+                    clearInterval(reconnectInterval);
+                    reconnectInterval = null;
+                }
+            };
+            
+            ws.onmessage = function(event) {
+                try {
+                    const message = JSON.parse(event.data);
+                    console.log('[WebSocket] 收到:', message);
+                    
+                    if (message.type === 'state_update') {
+                        updateUIFromState(message.data);
+                    }
+                } catch (e) {
+                    console.error('[WebSocket] 解析訊息失敗:', e);
+                }
+            };
+            
+            ws.onclose = function() {
+                console.log('[WebSocket] 連線關閉');
+                updateConnectionStatus(false);
+                // 嘗試重連
+                if (!reconnectInterval) {
+                    reconnectInterval = setInterval(connectWebSocket, 3000);
+                }
+            };
+            
+            ws.onerror = function(error) {
+                console.error('[WebSocket] 錯誤:', error);
+            };
+        }
+
+        function updateConnectionStatus(connected) {
+            const statusDiv = document.getElementById('connection-status');
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            
+            if (connected) {
+                statusDiv.className = 'connection-status connected';
+                statusDot.className = 'status-dot connected';
+                statusText.textContent = '已連線';
+            } else {
+                statusDiv.className = 'connection-status disconnected';
+                statusDot.className = 'status-dot disconnected';
+                statusText.textContent = '未連線';
+            }
+        }
+
+        function sendMessage(message) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(message));
+            } else {
+                console.warn('[WebSocket] 未連接，無法發送訊息');
+            }
+        }
+
+        function updateUIFromState(state) {
+            // 更新溫度
+            document.getElementById('temp-value').textContent = 
+                state.temperature !== null ? `${state.temperature.toFixed(1)} °C` : '-- °C';
+            
+            // 更新天氣
+            const weatherEmoji = {
+                'sunny': '☀️',
+                'cloudy': '☁️',
+                'rainy': '🌧️'
+            };
+            document.getElementById('weather-value').textContent = 
+                weatherEmoji[state.weather] || '--';
+            
+            // 更新土壤濕度
+            document.getElementById('moisture-value').textContent = 
+                state.soil_moisture !== null ? `${state.soil_moisture.toFixed(1)} %` : '-- %';
+            
+            // 更新降雨機率
+            document.getElementById('rain-value').textContent = 
+                state.rain_probability !== null ? `${state.rain_probability.toFixed(1)} %` : '-- %';
+            
+            // 更新灑水器狀態
+            const sprinklerStatus = document.getElementById('sprinkler-status');
+            sprinklerStatus.textContent = state.sprinkler_on ? '運作中 💦' : '關閉';
+            sprinklerStatus.style.color = state.sprinkler_on ? '#27ae60' : '#e74c3c';
+            
+            // 更新最後更新時間
+            document.getElementById('last-update').textContent = 
+                state.last_update || '--';
+            
+            // 更新自動模式開關
+            document.getElementById('auto-mode-toggle').checked = state.auto_mode;
+            
+            // 同步 3D 場景
+            if (state.weather) {
+                setWeatherFromState(state.weather);
+            }
+            
+            // 同步灑水器
+            if (state.sprinkler_on !== isSprinkling) {
+                toggleSprinklerFromState(state.sprinkler_on);
+            }
+            
+            // 更新決策狀態
+            updateDecisionStatus(state);
+        }
+
+        function updateDecisionStatus(state) {
+            const decisionDiv = document.getElementById('decision-status');
+            
+            if (state.sprinkler_on) {
+                decisionDiv.className = 'decision-status sprinkle';
+                let reason = '自動灌溉中';
+                if (state.soil_moisture < 30) {
+                    reason = `土壤濕度過低 (${state.soil_moisture.toFixed(1)}%)`;
+                } else if (state.temperature > 35 && state.soil_moisture < 50) {
+                    reason = `高溫乾燥 (${state.temperature.toFixed(1)}°C)`;
+                }
+                decisionDiv.textContent = `💧 ${reason}`;
+            } else {
+                decisionDiv.className = 'decision-status no-sprinkle';
+                let reason = '條件正常，無需灌溉';
+                if (state.weather === 'rainy') {
+                    reason = '正在下雨，暫停灌溉';
+                } else if (state.rain_probability > 70) {
+                    reason = `降雨機率高 (${state.rain_probability.toFixed(1)}%)`;
+                }
+                decisionDiv.textContent = `🌱 ${reason}`;
+            }
+        }
+
+        function toggleAutoMode(enabled) {
+            sendMessage({
+                type: 'set_auto_mode',
+                value: enabled
+            });
+        }
+
+        function requestSimulateData() {
+            sendMessage({
+                type: 'simulate_data'
+            });
+        }
+
+        function setWeatherFromState(weather) {
+            const buttons = document.querySelectorAll('.weather-btn');
+            buttons.forEach(b => b.classList.remove('active'));
+            
+            const weatherMap = { 'sunny': 0, 'cloudy': 1, 'rainy': 2 };
+            const index = weatherMap[weather];
+            if (index !== undefined && buttons[index]) {
+                buttons[index].classList.add('active');
+            }
+            
+            // 更新 3D 場景天氣
+            switch(weather) {
+                case 'sunny':
+                    animateColor(scene.background, new THREE.Color(Colors.skySunny));
+                    scene.fog.color.setHex(Colors.skySunny);
+                    scene.fog.density = 0.015;
+                    hemiLight.color.setHex(Colors.skySunny);
+                    hemiLight.intensity = 0.5;
+                    dirLight.intensity = 1.2;
+                    dirLight.color.setHex(0xffffff);
+                    dirLight.castShadow = true;
+                    isRaining = false;
+                    rainSystem.visible = false;
+                    break;
+                case 'cloudy':
+                    animateColor(scene.background, new THREE.Color(Colors.skyCloudy));
+                    scene.fog.color.setHex(Colors.skyCloudy);
+                    scene.fog.density = 0.025;
+                    hemiLight.color.setHex(Colors.skyCloudy);
+                    hemiLight.intensity = 0.8;
+                    dirLight.intensity = 0.5;
+                    dirLight.color.setHex(0xddeeff);
+                    dirLight.castShadow = false;
+                    isRaining = false;
+                    rainSystem.visible = false;
+                    break;
+                case 'rainy':
+                    animateColor(scene.background, new THREE.Color(Colors.skyRainy));
+                    scene.fog.color.setHex(Colors.skyRainy);
+                    scene.fog.density = 0.04;
+                    hemiLight.color.setHex(Colors.skyRainy);
+                    hemiLight.intensity = 0.3;
+                    dirLight.intensity = 0.2;
+                    dirLight.castShadow = false;
+                    isRaining = true;
+                    rainSystem.visible = true;
+                    break;
+            }
+        }
+
+        function toggleSprinklerFromState(on) {
+            isSprinkling = on;
+            const btn = document.getElementById('toggle-sprinkler');
+            if (isSprinkling) {
+                btn.textContent = "🛑 關閉灑水器";
+                btn.classList.add("active");
+            } else {
+                btn.textContent = "💧 開啟灒水器";
+                btn.classList.remove("active");
+            }
+        }
+
+        // 初始化 WebSocket 連接
+        setTimeout(connectWebSocket, 500);
+        // 全域變數
+        let scene, camera, renderer, controls;
+        // 灑水器系統
+        let particleSystem, particleVelocities;
+        let isSprinkling = false;
+        let sprinklerHead;
+        // 雨天系統
+        let rainSystem, rainVelocities;
+        let isRaining = false;
+        
+        // 燈光與環境
+        let hemiLight, dirLight;
+        let clock = new THREE.Clock();
+
+        // 參數設定
+        const particleCount = 3000;
+        const rainCount = 8000; // 雨滴數量
+        const sprinklerHeight = 3;
+        const gravity = 0.6;
+
+        // 顏色定義 (升級版 - 更豐富的色彩)
+        const Colors = {
+            // 天空漸層
+            skySunny: 0x87CEEB,
+            skySunnyHorizon: 0xffd89b,
+            skyCloudy: 0x8FA5B5,
+            skyRainy: 0x4A5568,
+            
+            // 地面與農田
+            ground: 0x8B4513,
+            grassLight: 0x7CCD7C,
+            grassDark: 0x228B22,
+            soil: 0x6B4423,
+            soilWet: 0x4A3520,
+            pathStone: 0xA0A0A0,
+            
+            // 植物
+            plantStem: 0x4a7c2c,
+            plantLeafDark: 0x2E7D32,
+            plantLeafLight: 0x66BB6A,
+            wheat: 0xDAA520,
+            tomato: 0xFF6347,
+            carrot: 0xFF8C00,
+            
+            // 建築
+            metal: 0x95a5a6,
+            concrete: 0xbdc3c7,
+            water: 0x4FC3F7,
+            waterDeep: 0x0288D1,
+            rain: 0x94A3B8,
+            nozzleRed: 0xe74c3c,
+            
+            // 農舍
+            wood: 0x8B5A2B,
+            woodDark: 0x654321,
+            wall: 0xFFF8DC,
+            wallShade: 0xF5DEB3,
+            roof: 0x8B0000,
+            roofTile: 0xA52A2A,
+            brick: 0xB22222,
+            windowGlow: 0xFFE4B5,
+            
+            // 樹木
+            treeTrunk: 0x5D4037,
+            treeLeaves: 0x2E7D32,
+            treeLeavesLight: 0x4CAF50,
+            
+            // 雲朵
+            cloudWhite: 0xFFFFFF,
+            cloudGray: 0xCCCCCC
+        };
+
+        window.onload = function() {
+            init();
+            animate();
+        };
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            
+            // 1. 場景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(Colors.skySunny);
+            scene.fog = new THREE.FogExp2(Colors.skySunny, 0.015);
+
+            // 2. 相機
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(18, 12, 18);
+            camera.lookAt(0, 0, 0);
+
+            // 3. 渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            container.appendChild(renderer.domElement);
+
+            // 4. 控制器
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.1;
+
+            // 5. 燈光 (設為全域變數以便後續調整)
+            hemiLight = new THREE.HemisphereLight(Colors.skySunny, Colors.ground, 0.5);
+            scene.add(hemiLight);
+
+            dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            dirLight.position.set(50, 50, 30);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.left = -40;
+            dirLight.shadow.camera.right = 40;
+            dirLight.shadow.camera.top = 40;
+            dirLight.shadow.camera.bottom = -40;
+            scene.add(dirLight);
+
+            // 6. 建立物件
+            createBeautifulFarm();
+            createFences();
+            createFarmHouse();
+            createDetailedSprinkler();
+            createWaterSystem(); // 灑水器粒子
+            createRainSystem();  // 天氣雨粒子 (預設隱藏)
+
+            // 7. 事件
+            window.addEventListener('resize', onWindowResize);
+            document.getElementById('toggle-sprinkler').addEventListener('click', toggleSprinkler);
+        }
+
+        // --- 天氣控制系統 ---
+        window.setWeather = function(type, btnElement) {
+            // 更新按鈕樣式
+            document.querySelectorAll('.weather-btn').forEach(b => b.classList.remove('active'));
+            if(btnElement) btnElement.classList.add('active');
+
+            switch(type) {
+                case 'sunny':
+                    // 晴天：藍天、強光、低霧、無雨
+                    animateColor(scene.background, new THREE.Color(Colors.skySunny));
+                    scene.fog.color.setHex(Colors.skySunny);
+                    scene.fog.density = 0.015;
+                    
+                    hemiLight.color.setHex(Colors.skySunny);
+                    hemiLight.intensity = 0.5;
+                    
+                    dirLight.intensity = 1.2;
+                    dirLight.color.setHex(0xffffff);
+                    dirLight.castShadow = true;
+                    
+                    isRaining = false;
+                    rainSystem.visible = false;
+                    
+                    // 雲朵變亮、變少
+                    updateCloudAppearance(Colors.cloudWhite, 0.7, 0.5);
+                    break;
+
+                case 'cloudy':
+                    // 陰天：灰藍天、柔光(陰影淡)、霧稍濃、無雨
+                    animateColor(scene.background, new THREE.Color(Colors.skyCloudy));
+                    scene.fog.color.setHex(Colors.skyCloudy);
+                    scene.fog.density = 0.025;
+                    
+                    hemiLight.color.setHex(Colors.skyCloudy);
+                    hemiLight.intensity = 0.8; // 漫射光增強
+                    
+                    dirLight.intensity = 0.5; // 直射光減弱
+                    dirLight.color.setHex(0xddeeff);
+                    dirLight.castShadow = false; // 陰天通常沒有強烈投影
+                    
+                    isRaining = false;
+                    rainSystem.visible = false;
+                    
+                    // 雲朵變灰、變多
+                    updateCloudAppearance(Colors.cloudGray, 0.85, 0.3);
+                    break;
+
+                case 'rainy':
+                    // 雨天：深灰天、暗光、濃霧、有雨
+                    animateColor(scene.background, new THREE.Color(Colors.skyRainy));
+                    scene.fog.color.setHex(Colors.skyRainy);
+                    scene.fog.density = 0.04; // 濃霧
+                    
+                    hemiLight.color.setHex(Colors.skyRainy);
+                    hemiLight.intensity = 0.3; // 環境暗
+                    
+                    dirLight.intensity = 0.2; // 太陽幾乎被遮蔽
+                    dirLight.castShadow = false;
+                    
+                    isRaining = true;
+                    rainSystem.visible = true;
+                    
+                    // 雲朵變暗、變濃密
+                    updateCloudAppearance(0x6B7280, 0.95, 0.2);
+                    break;
+            }
+        };
+        
+        // 更新雲朵外觀
+        function updateCloudAppearance(color, opacity, speed) {
+            clouds.forEach(cloud => {
+                cloud.children.forEach(sphere => {
+                    if (sphere.material) {
+                        sphere.material.color.setHex(color);
+                        sphere.material.opacity = opacity;
+                    }
+                });
+                cloud.userData.speed = speed + Math.random() * 0.3;
+            });
+        }
+
+        // 簡單的顏色漸變動畫輔助函數
+        function animateColor(colorObj, targetColor) {
+            // 這裡為了簡化直接設定，若要平滑過渡需要 Tween
+            colorObj.copy(targetColor);
+        }
+
+        // --- 自然雨系統 ---
+        function createRainSystem() {
+            const geometry = new THREE.BufferGeometry();
+            const positions = [];
+            rainVelocities = [];
+
+            for (let i = 0; i < rainCount; i++) {
+                // 隨機分佈在場景上方
+                const x = (Math.random() - 0.5) * 100;
+                const y = Math.random() * 60 + 20; // 高度 20~80
+                const z = (Math.random() - 0.5) * 100;
+                
+                positions.push(x, y, z);
+                rainVelocities.push(0.5 + Math.random() * 0.5); // 下落速度
+            }
+
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+
+            const material = new THREE.PointsMaterial({
+                color: Colors.rain,
+                size: 0.15,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            rainSystem = new THREE.Points(geometry, material);
+            rainSystem.visible = false; // 預設隱藏
+            scene.add(rainSystem);
+        }
+
+        function updateRain(deltaTime) {
+            if (!isRaining || !rainSystem.visible) return;
+
+            const positions = rainSystem.geometry.attributes.position.array;
+            
+            for (let i = 0; i < rainCount; i++) {
+                const idx = i * 3;
+                // Y 軸下落
+                positions[idx + 1] -= (20 + rainVelocities[i] * 5) * deltaTime; // 雨速很快
+
+                // 稍微受風影響
+                positions[idx] -= 2 * deltaTime; 
+
+                // 落地循環 (當低於地面時回到天空)
+                if (positions[idx + 1] < 0) {
+                    positions[idx + 1] = 60;
+                    positions[idx] = (Math.random() - 0.5) * 100; // 重置 X 位置
+                    positions[idx + 2] = (Math.random() - 0.5) * 100; // 重置 Z 位置
+                }
+            }
+            rainSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        // --- 升級版農田物件建立函數 ---
+
+        // 雲朵系統
+        let clouds = [];
+        
+        function createCloud(x, y, z, scale) {
+            const cloudGroup = new THREE.Group();
+            const cloudMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.cloudWhite, 
+                transparent: true,
+                opacity: 0.9,
+                roughness: 1,
+                metalness: 0
+            });
+            
+            // 用多個球體組成雲朵
+            const sphereCount = 5 + Math.floor(Math.random() * 4);
+            for (let i = 0; i < sphereCount; i++) {
+                const radius = 1.5 + Math.random() * 2;
+                const sphereGeo = new THREE.SphereGeometry(radius, 8, 6);
+                const sphere = new THREE.Mesh(sphereGeo, cloudMat);
+                sphere.position.set(
+                    (Math.random() - 0.5) * 6,
+                    (Math.random() - 0.5) * 1.5,
+                    (Math.random() - 0.5) * 4
+                );
+                sphere.scale.y = 0.6; // 扁平化
+                cloudGroup.add(sphere);
+            }
+            
+            cloudGroup.position.set(x, y, z);
+            cloudGroup.scale.set(scale, scale, scale);
+            cloudGroup.userData.speed = 0.5 + Math.random() * 0.5;
+            cloudGroup.userData.originalX = x;
+            clouds.push(cloudGroup);
+            scene.add(cloudGroup);
+            return cloudGroup;
+        }
+
+        function updateClouds(deltaTime) {
+            clouds.forEach(cloud => {
+                cloud.position.x += cloud.userData.speed * deltaTime;
+                // 循環移動
+                if (cloud.position.x > 80) {
+                    cloud.position.x = -80;
+                }
+            });
+        }
+        
+        // 創建樹木
+        function createTree(x, z, scale) {
+            const treeGroup = new THREE.Group();
+            
+            // 樹幹
+            const trunkGeo = new THREE.CylinderGeometry(0.3, 0.5, 3, 8);
+            const trunkMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.treeTrunk, 
+                roughness: 0.9 
+            });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 1.5;
+            trunk.castShadow = true;
+            treeGroup.add(trunk);
+            
+            // 樹冠 (多層球體)
+            const foliageMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.treeLeaves, 
+                roughness: 0.8,
+                flatShading: true
+            });
+            const foliageLightMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.treeLeavesLight, 
+                roughness: 0.8,
+                flatShading: true
+            });
+            
+            // 底層大球
+            const foliage1 = new THREE.Mesh(
+                new THREE.SphereGeometry(2, 8, 6),
+                foliageMat
+            );
+            foliage1.position.y = 3.5;
+            foliage1.scale.y = 0.8;
+            foliage1.castShadow = true;
+            treeGroup.add(foliage1);
+            
+            // 中層
+            const foliage2 = new THREE.Mesh(
+                new THREE.SphereGeometry(1.6, 8, 6),
+                foliageLightMat
+            );
+            foliage2.position.set(0.5, 4.5, 0.3);
+            foliage2.castShadow = true;
+            treeGroup.add(foliage2);
+            
+            // 頂層
+            const foliage3 = new THREE.Mesh(
+                new THREE.SphereGeometry(1.2, 8, 6),
+                foliageMat
+            );
+            foliage3.position.set(-0.3, 5.2, -0.2);
+            foliage3.castShadow = true;
+            treeGroup.add(foliage3);
+            
+            treeGroup.position.set(x, 0, z);
+            treeGroup.scale.set(scale, scale, scale);
+            scene.add(treeGroup);
+            return treeGroup;
+        }
+        
+        // 創建小池塘
+        function createPond() {
+            const pondGroup = new THREE.Group();
+            
+            // 池塘形狀 (橢圓)
+            const pondShape = new THREE.Shape();
+            pondShape.ellipse(0, 0, 4, 3, 0, Math.PI * 2);
+            
+            // 池塘邊緣 (石頭)
+            const edgeGeo = new THREE.TorusGeometry(3.5, 0.4, 8, 24);
+            const stoneMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.pathStone, 
+                roughness: 0.9 
+            });
+            const edge = new THREE.Mesh(edgeGeo, stoneMat);
+            edge.rotation.x = Math.PI / 2;
+            edge.position.y = 0.1;
+            edge.scale.set(1.15, 1, 0.85);
+            pondGroup.add(edge);
+            
+            // 水面
+            const waterGeo = new THREE.CircleGeometry(3.2, 32);
+            const waterMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.water, 
+                transparent: true,
+                opacity: 0.8,
+                roughness: 0.1,
+                metalness: 0.3
+            });
+            const water = new THREE.Mesh(waterGeo, waterMat);
+            water.rotation.x = -Math.PI / 2;
+            water.position.y = 0.05;
+            water.scale.set(1, 0.75, 1);
+            water.receiveShadow = true;
+            pondGroup.add(water);
+            
+            // 添加一些小石頭裝飾
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const radius = 3.5 + Math.random() * 0.5;
+                const stoneGeo = new THREE.DodecahedronGeometry(0.2 + Math.random() * 0.3, 0);
+                const stone = new THREE.Mesh(stoneGeo, stoneMat);
+                stone.position.set(
+                    Math.cos(angle) * radius,
+                    0.15,
+                    Math.sin(angle) * radius * 0.75
+                );
+                stone.rotation.set(Math.random(), Math.random(), Math.random());
+                pondGroup.add(stone);
+            }
+            
+            pondGroup.position.set(25, 0, 15);
+            scene.add(pondGroup);
+        }
+        
+        // 創建石子小路 (繞開農田)
+        function createPath() {
+            const pathGroup = new THREE.Group();
+            const stoneMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.pathStone, 
+                roughness: 0.85 
+            });
+            
+            // 從農舍繞到池塘的路 (避開農田區域，農田範圍約 -13 到 +13)
+            const pathPoints = [
+                { x: -18, z: -18 },  // 農舍門口
+                { x: -16, z: -16 },
+                { x: -15, z: -14 },  // 轉彎繞開農田
+                { x: -15, z: -8 },
+                { x: -16, z: -2 },
+                { x: -17, z: 5 },
+                { x: -16, z: 12 },
+                { x: -14, z: 18 },   // 繞到農田另一側
+                { x: -8, z: 22 },
+                { x: 0, z: 24 },
+                { x: 10, z: 22 },
+                { x: 18, z: 18 },
+                { x: 25, z: 15 }     // 池塘
+            ];
+            
+            pathPoints.forEach((point, idx) => {
+                // 主路石
+                const mainStoneGeo = new THREE.CylinderGeometry(0.7, 0.8, 0.1, 6);
+                const mainStone = new THREE.Mesh(mainStoneGeo, stoneMat);
+                mainStone.position.set(point.x, -0.25, point.z);
+                mainStone.rotation.y = Math.random() * Math.PI;
+                mainStone.receiveShadow = true;
+                pathGroup.add(mainStone);
+                
+                // 周圍小石子
+                for (let i = 0; i < 4; i++) {
+                    const smallStoneGeo = new THREE.CylinderGeometry(0.15 + Math.random() * 0.15, 0.2, 0.08, 5);
+                    const smallStone = new THREE.Mesh(smallStoneGeo, stoneMat);
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 0.6 + Math.random() * 0.4;
+                    smallStone.position.set(
+                        point.x + Math.cos(angle) * dist,
+                        -0.26,
+                        point.z + Math.sin(angle) * dist
+                    );
+                    smallStone.receiveShadow = true;
+                    pathGroup.add(smallStone);
+                }
+            });
+            
+            scene.add(pathGroup);
+        }
+        
+        // 創建花朵裝飾
+        function createFlower(x, z, color) {
+            const flowerGroup = new THREE.Group();
+            
+            // 花莖
+            const stemGeo = new THREE.CylinderGeometry(0.02, 0.03, 0.4, 6);
+            const stemMat = new THREE.MeshStandardMaterial({ color: Colors.plantStem });
+            const stem = new THREE.Mesh(stemGeo, stemMat);
+            stem.position.y = 0.2;
+            flowerGroup.add(stem);
+            
+            // 花瓣
+            const petalGeo = new THREE.SphereGeometry(0.08, 6, 4);
+            const petalMat = new THREE.MeshStandardMaterial({ color: color });
+            const petalCount = 5;
+            for (let i = 0; i < petalCount; i++) {
+                const petal = new THREE.Mesh(petalGeo, petalMat);
+                const angle = (i / petalCount) * Math.PI * 2;
+                petal.position.set(
+                    Math.cos(angle) * 0.1,
+                    0.42,
+                    Math.sin(angle) * 0.1
+                );
+                petal.scale.set(1, 0.6, 1);
+                flowerGroup.add(petal);
+            }
+            
+            // 花心
+            const centerGeo = new THREE.SphereGeometry(0.06, 6, 4);
+            const centerMat = new THREE.MeshStandardMaterial({ color: 0xFFD700 });
+            const center = new THREE.Mesh(centerGeo, centerMat);
+            center.position.y = 0.42;
+            flowerGroup.add(center);
+            
+            flowerGroup.position.set(x, 0, z);
+            flowerGroup.scale.set(1 + Math.random() * 0.3, 1 + Math.random() * 0.3, 1 + Math.random() * 0.3);
+            scene.add(flowerGroup);
+        }
+
+        function createBeautifulFarm() {
+            // === 1. 草地 (漸層效果) ===
+            const grassGeometry = new THREE.PlaneGeometry(200, 200, 50, 50);
+            // 添加頂點顏色漸變
+            const grassColors = [];
+            const positions = grassGeometry.attributes.position.array;
+            for (let i = 0; i < positions.length; i += 3) {
+                const x = positions[i];
+                const z = positions[i + 1];
+                const dist = Math.sqrt(x * x + z * z);
+                // 中心較亮，邊緣較暗
+                const brightness = Math.max(0.6, 1 - dist / 150);
+                grassColors.push(0.34 * brightness, 0.8 * brightness, 0.34 * brightness);
+            }
+            grassGeometry.setAttribute('color', new THREE.Float32BufferAttribute(grassColors, 3));
+            
+            const grassMaterial = new THREE.MeshStandardMaterial({ 
+                color: Colors.grassLight,
+                roughness: 0.9, 
+                metalness: 0,
+                vertexColors: true
+            });
+            const grass = new THREE.Mesh(grassGeometry, grassMaterial);
+            grass.rotation.x = -Math.PI / 2;
+            grass.position.y = -0.3;
+            grass.receiveShadow = true;
+            scene.add(grass);
+
+            // === 2. 農田區塊 (分區種植) ===
+            const farmSize = 26;
+            
+            // 農田底座
+            const soilGeometry = new THREE.BoxGeometry(farmSize, 0.5, farmSize);
+            const soilMaterial = new THREE.MeshStandardMaterial({ 
+                color: Colors.soil, 
+                roughness: 0.95, 
+                metalness: 0
+            });
+            const soil = new THREE.Mesh(soilGeometry, soilMaterial);
+            soil.position.y = -0.25;
+            soil.receiveShadow = true;
+            soil.castShadow = true;
+            scene.add(soil);
+            
+            // 田壟 (種植行)
+            const rowMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.soilWet, 
+                roughness: 1 
+            });
+            for (let i = -11; i <= 11; i += 2.5) {
+                const rowGeo = new THREE.BoxGeometry(24, 0.15, 0.8);
+                const row = new THREE.Mesh(rowGeo, rowMat);
+                row.position.set(0, 0.08, i);
+                row.receiveShadow = true;
+                scene.add(row);
+            }
+
+            // === 3. 多樣化植物種植 ===
+            const plantTypes = ['wheat', 'vegetable', 'tomato', 'carrot'];
+            
+            for (let i = -10; i <= 10; i += 2) {
+                for (let j = -10; j <= 10; j += 2) {
+                    // 跳過中心灑水器區域
+                    if (Math.abs(i) < 3 && Math.abs(j) < 3) continue;
+                    
+                    // 根據位置決定作物類型
+                    const zoneIndex = Math.floor((i + 12) / 6) % plantTypes.length;
+                    const plantType = plantTypes[zoneIndex];
+                    
+                    const offsetX = (Math.random() - 0.5) * 0.8;
+                    const offsetZ = (Math.random() - 0.5) * 0.8;
+                    const scale = 0.8 + Math.random() * 0.4;
+                    
+                    let plant;
+                    switch(plantType) {
+                        case 'wheat':
+                            plant = createWheat();
+                            break;
+                        case 'tomato':
+                            plant = createTomatoPlant();
+                            break;
+                        case 'carrot':
+                            plant = createCarrotPlant();
+                            break;
+                        default:
+                            plant = createLowPolyPlant();
+                    }
+                    
+                    plant.position.set(i + offsetX, 0, j + offsetZ);
+                    plant.rotation.y = Math.random() * Math.PI * 2;
+                    plant.scale.set(scale, scale, scale);
+                    scene.add(plant);
+                }
+            }
+            
+            // === 4. 添加環境裝飾 ===
+            // 樹木
+            createTree(-30, -25, 1.2);
+            createTree(-35, -20, 0.9);
+            createTree(-28, -30, 1.0);
+            createTree(30, -28, 1.1);
+            createTree(35, -22, 0.85);
+            createTree(32, 25, 1.0);
+            createTree(-32, 28, 0.95);
+            
+            // 池塘
+            createPond();
+            
+            // 小路
+            createPath();
+            
+            // 花朵裝飾
+            const flowerColors = [0xFF69B4, 0xFF6347, 0xFFD700, 0x9370DB, 0xFFA500];
+            for (let i = 0; i < 30; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 18 + Math.random() * 15;
+                const fx = Math.cos(angle) * radius;
+                const fz = Math.sin(angle) * radius;
+                const color = flowerColors[Math.floor(Math.random() * flowerColors.length)];
+                createFlower(fx, fz, color);
+            }
+            
+            // === 5. 雲朵 ===
+            for (let i = 0; i < 8; i++) {
+                createCloud(
+                    (Math.random() - 0.5) * 150,
+                    35 + Math.random() * 15,
+                    (Math.random() - 0.5) * 100,
+                    0.8 + Math.random() * 0.6
+                );
+            }
+        }
+        
+        // 小麥作物
+        function createWheat() {
+            const wheatGroup = new THREE.Group();
+            const stemMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.wheat, 
+                roughness: 0.8 
+            });
+            
+            for (let i = 0; i < 5; i++) {
+                const stemGeo = new THREE.CylinderGeometry(0.02, 0.03, 0.8 + Math.random() * 0.3, 4);
+                const stem = new THREE.Mesh(stemGeo, stemMat);
+                stem.position.set(
+                    (Math.random() - 0.5) * 0.3,
+                    0.4,
+                    (Math.random() - 0.5) * 0.3
+                );
+                stem.rotation.x = (Math.random() - 0.5) * 0.2;
+                stem.rotation.z = (Math.random() - 0.5) * 0.2;
+                wheatGroup.add(stem);
+                
+                // 麥穗
+                const headGeo = new THREE.ConeGeometry(0.06, 0.2, 4);
+                const head = new THREE.Mesh(headGeo, stemMat);
+                head.position.copy(stem.position);
+                head.position.y += 0.5;
+                head.rotation.copy(stem.rotation);
+                wheatGroup.add(head);
+            }
+            
+            return wheatGroup;
+        }
+        
+        // 番茄植物
+        function createTomatoPlant() {
+            const plantGroup = new THREE.Group();
+            
+            // 莖
+            const stemGeo = new THREE.CylinderGeometry(0.04, 0.06, 0.5, 6);
+            const stemMat = new THREE.MeshStandardMaterial({ color: Colors.plantStem });
+            const stem = new THREE.Mesh(stemGeo, stemMat);
+            stem.position.y = 0.25;
+            plantGroup.add(stem);
+            
+            // 葉子
+            const leafMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.plantLeafDark,
+                side: THREE.DoubleSide
+            });
+            for (let i = 0; i < 4; i++) {
+                const leafGeo = new THREE.CircleGeometry(0.2, 6);
+                const leaf = new THREE.Mesh(leafGeo, leafMat);
+                const angle = (i / 4) * Math.PI * 2;
+                leaf.position.set(
+                    Math.cos(angle) * 0.15,
+                    0.35,
+                    Math.sin(angle) * 0.15
+                );
+                leaf.rotation.x = -Math.PI / 3;
+                leaf.rotation.y = angle;
+                plantGroup.add(leaf);
+            }
+            
+            // 番茄果實
+            const tomatoMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.tomato,
+                roughness: 0.3
+            });
+            const tomatoCount = 1 + Math.floor(Math.random() * 2);
+            for (let i = 0; i < tomatoCount; i++) {
+                const tomatoGeo = new THREE.SphereGeometry(0.12, 8, 6);
+                const tomato = new THREE.Mesh(tomatoGeo, tomatoMat);
+                const angle = Math.random() * Math.PI * 2;
+                tomato.position.set(
+                    Math.cos(angle) * 0.2,
+                    0.3 + Math.random() * 0.15,
+                    Math.sin(angle) * 0.2
+                );
+                tomato.scale.y = 0.85;
+                plantGroup.add(tomato);
+            }
+            
+            return plantGroup;
+        }
+        
+        // 胡蘿蔔植物
+        function createCarrotPlant() {
+            const plantGroup = new THREE.Group();
+            
+            // 葉子 (羽狀)
+            const leafMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.plantLeafLight,
+                side: THREE.DoubleSide
+            });
+            
+            for (let i = 0; i < 6; i++) {
+                const leafGeo = new THREE.ConeGeometry(0.03, 0.4, 4);
+                const leaf = new THREE.Mesh(leafGeo, leafMat);
+                const angle = (i / 6) * Math.PI * 2;
+                leaf.position.set(0, 0.2, 0);
+                leaf.rotation.x = Math.PI / 4;
+                leaf.rotation.y = angle;
+                plantGroup.add(leaf);
+            }
+            
+            // 地面上露出的胡蘿蔔頂部
+            const carrotTopMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.carrot,
+                roughness: 0.6
+            });
+            const carrotTopGeo = new THREE.CylinderGeometry(0.08, 0.06, 0.1, 8);
+            const carrotTop = new THREE.Mesh(carrotTopGeo, carrotTopMat);
+            carrotTop.position.y = 0.02;
+            plantGroup.add(carrotTop);
+            
+            return plantGroup;
+        }
+
+        function createFences() {
+            const fenceGroup = new THREE.Group();
+            const farmHalfSize = 13; 
+            const postInterval = 2.5; 
+            
+            const woodMat = new THREE.MeshStandardMaterial({ color: Colors.wood, roughness: 0.9 });
+            const postGeo = new THREE.BoxGeometry(0.25, 1.2, 0.25);
+            const railGeo = new THREE.BoxGeometry(postInterval, 0.15, 0.1); // 已修正為橫向
+
+            const sides = [
+                { startX: -farmHalfSize, startZ: -farmHalfSize, dx: 1, dz: 0, rot: 0 },
+                { startX: farmHalfSize, startZ: -farmHalfSize, dx: 0, dz: 1, rot: Math.PI/2 },
+                { startX: farmHalfSize, startZ: farmHalfSize, dx: -1, dz: 0, rot: 0 },
+                { startX: -farmHalfSize, startZ: farmHalfSize, dx: 0, dz: -1, rot: Math.PI/2 }
+            ];
+
+            const steps = (farmHalfSize * 2) / postInterval;
+
+            sides.forEach((side, sideIndex) => {
+                for (let i = 0; i < steps; i++) {
+                    if (sideIndex === 2 && i > steps/2 - 2 && i < steps/2 + 2) continue;
+
+                    const x = side.startX + (side.dx * i * postInterval);
+                    const z = side.startZ + (side.dz * i * postInterval);
+
+                    const post = new THREE.Mesh(postGeo, woodMat);
+                    post.position.set(x, 0.6, z);
+                    post.castShadow = true;
+                    fenceGroup.add(post);
+
+                    if (i < steps) {
+                        const rail1 = new THREE.Mesh(railGeo, woodMat);
+                        const railX = x + (side.dx * postInterval / 2);
+                        const railZ = z + (side.dz * postInterval / 2);
+                        rail1.position.set(railX, 0.9, railZ);
+                        rail1.rotation.y = side.rot;
+                        fenceGroup.add(rail1);
+
+                        const rail2 = rail1.clone();
+                        rail2.position.y = 0.4;
+                        fenceGroup.add(rail2);
+                    }
+                }
+            });
+            scene.add(fenceGroup);
+        }
+
+        function createFarmHouse() {
+            const houseGroup = new THREE.Group();
+            houseGroup.position.set(-20, 0, -20);
+            houseGroup.rotation.y = Math.PI / 4;
+
+            // === 1. 地基 ===
+            const foundationGeo = new THREE.BoxGeometry(10, 0.4, 8);
+            const foundationMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.pathStone,
+                roughness: 0.9
+            });
+            const foundation = new THREE.Mesh(foundationGeo, foundationMat);
+            foundation.position.y = 0.2;
+            foundation.receiveShadow = true;
+            foundation.castShadow = true;
+            houseGroup.add(foundation);
+            
+            // === 2. 主體牆壁 (磚牆效果) ===
+            const wallGeo = new THREE.BoxGeometry(9, 5, 7);
+            const wallMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.wall,
+                roughness: 0.7
+            });
+            const walls = new THREE.Mesh(wallGeo, wallMat);
+            walls.position.y = 2.9;
+            walls.castShadow = true;
+            walls.receiveShadow = true;
+            houseGroup.add(walls);
+            
+            // 牆面裝飾條
+            const trimMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.woodDark,
+                roughness: 0.8
+            });
+            
+            // 橫梁裝飾
+            const beamGeo = new THREE.BoxGeometry(9.2, 0.2, 0.15);
+            const beam1 = new THREE.Mesh(beamGeo, trimMat);
+            beam1.position.set(0, 5.3, 3.55);
+            houseGroup.add(beam1);
+            const beam2 = beam1.clone();
+            beam2.position.y = 0.5;
+            houseGroup.add(beam2);
+            
+            // 垂直裝飾木條
+            const vBeamGeo = new THREE.BoxGeometry(0.15, 4.8, 0.15);
+            [-4, -2, 0, 2, 4].forEach(x => {
+                const vBeam = new THREE.Mesh(vBeamGeo, trimMat);
+                vBeam.position.set(x, 2.9, 3.55);
+                houseGroup.add(vBeam);
+            });
+
+            // === 3. 屋頂 (簡單的四角錐形) ===
+            const roofMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.roof, 
+                roughness: 0.6
+            });
+            
+            // 使用 ConeGeometry 四邊形錐體作為屋頂
+            const roofGeo = new THREE.ConeGeometry(7, 4, 4);
+            const roof = new THREE.Mesh(roofGeo, roofMat);
+            roof.position.set(0, 7.4, 0);
+            roof.rotation.y = Math.PI / 4; // 旋轉對齊牆壁
+            roof.scale.set(1.0, 1, 0.85); // 調整比例
+            roof.castShadow = true;
+            houseGroup.add(roof);
+            
+            // 屋簷裝飾 (屋頂底部邊緣)
+            const eaveGeo = new THREE.BoxGeometry(10, 0.2, 8);
+            const eaveMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.woodDark,
+                roughness: 0.8
+            });
+            const eave = new THREE.Mesh(eaveGeo, eaveMat);
+            eave.position.set(0, 5.45, 0);
+            eave.castShadow = true;
+            houseGroup.add(eave);
+
+            // === 4. 門 ===
+            // 門框
+            const doorFrameGeo = new THREE.BoxGeometry(2.4, 3.8, 0.15);
+            const doorFrameMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.woodDark,
+                roughness: 0.8
+            });
+            const doorFrame = new THREE.Mesh(doorFrameGeo, doorFrameMat);
+            doorFrame.position.set(0, 2.3, 3.55);
+            houseGroup.add(doorFrame);
+            
+            // 門板
+            const doorGeo = new THREE.BoxGeometry(2, 3.4, 0.2);
+            const doorMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.wood,
+                roughness: 0.7
+            });
+            const door = new THREE.Mesh(doorGeo, doorMat);
+            door.position.set(0, 2.1, 3.6);
+            houseGroup.add(door);
+            
+            // 門把手
+            const handleGeo = new THREE.SphereGeometry(0.1, 8, 6);
+            const handleMat = new THREE.MeshStandardMaterial({ 
+                color: 0xFFD700,
+                metalness: 0.8,
+                roughness: 0.2
+            });
+            const handle = new THREE.Mesh(handleGeo, handleMat);
+            handle.position.set(0.7, 2.1, 3.75);
+            houseGroup.add(handle);
+            
+            // 門上小窗
+            const doorWindowGeo = new THREE.CircleGeometry(0.35, 8);
+            const glassMatDoor = new THREE.MeshStandardMaterial({ 
+                color: Colors.windowGlow,
+                emissive: Colors.windowGlow,
+                emissiveIntensity: 0.3,
+                transparent: true,
+                opacity: 0.9
+            });
+            const doorWindow = new THREE.Mesh(doorWindowGeo, glassMatDoor);
+            doorWindow.position.set(0, 3.2, 3.72);
+            houseGroup.add(doorWindow);
+
+            // === 5. 窗戶 (發光效果) ===
+            const createWindow = (x, y, z) => {
+                const winGroup = new THREE.Group();
+                
+                // 窗框
+                const frameGeo = new THREE.BoxGeometry(1.4, 1.8, 0.15);
+                const frameMat = new THREE.MeshStandardMaterial({ 
+                    color: Colors.woodDark,
+                    roughness: 0.8
+                });
+                const frame = new THREE.Mesh(frameGeo, frameMat);
+                winGroup.add(frame);
+                
+                // 玻璃 (發光)
+                const glassGeo = new THREE.PlaneGeometry(1.1, 1.5);
+                const glassMat = new THREE.MeshStandardMaterial({ 
+                    color: Colors.windowGlow,
+                    emissive: Colors.windowGlow,
+                    emissiveIntensity: 0.4,
+                    transparent: true,
+                    opacity: 0.85
+                });
+                const glass = new THREE.Mesh(glassGeo, glassMat);
+                glass.position.z = 0.08;
+                winGroup.add(glass);
+                
+                // 窗格
+                const barGeo = new THREE.BoxGeometry(0.08, 1.5, 0.05);
+                const bar1 = new THREE.Mesh(barGeo, frameMat);
+                bar1.position.z = 0.1;
+                winGroup.add(bar1);
+                
+                const barGeo2 = new THREE.BoxGeometry(1.1, 0.08, 0.05);
+                const bar2 = new THREE.Mesh(barGeo2, frameMat);
+                bar2.position.z = 0.1;
+                winGroup.add(bar2);
+                
+                winGroup.position.set(x, y, z);
+                return winGroup;
+            };
+            
+            // 前面窗戶
+            houseGroup.add(createWindow(-3, 3.2, 3.55));
+            houseGroup.add(createWindow(3, 3.2, 3.55));
+            
+            // 側面窗戶
+            const sideWin1 = createWindow(0, 3.2, 0);
+            sideWin1.rotation.y = Math.PI / 2;
+            sideWin1.position.set(4.55, 3.2, 0);
+            houseGroup.add(sideWin1);
+            
+            const sideWin2 = createWindow(0, 3.2, 0);
+            sideWin2.rotation.y = -Math.PI / 2;
+            sideWin2.position.set(-4.55, 3.2, 0);
+            houseGroup.add(sideWin2);
+
+            // === 6. 煙囪 ===
+            const chimneyGeo = new THREE.BoxGeometry(1.2, 3, 1.2);
+            const chimneyMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.brick,
+                roughness: 0.9
+            });
+            const chimney = new THREE.Mesh(chimneyGeo, chimneyMat);
+            chimney.position.set(3, 7.5, -2);
+            chimney.castShadow = true;
+            houseGroup.add(chimney);
+            
+            // 煙囪頂部
+            const chimneyTopGeo = new THREE.BoxGeometry(1.5, 0.3, 1.5);
+            const chimneyTop = new THREE.Mesh(chimneyTopGeo, chimneyMat);
+            chimneyTop.position.set(3, 9.1, -2);
+            houseGroup.add(chimneyTop);
+            
+            // === 7. 門廊 ===
+            // 門廊地板
+            const porchGeo = new THREE.BoxGeometry(4, 0.2, 2);
+            const porchMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.wood,
+                roughness: 0.8
+            });
+            const porch = new THREE.Mesh(porchGeo, porchMat);
+            porch.position.set(0, 0.5, 4.5);
+            porch.receiveShadow = true;
+            houseGroup.add(porch);
+            
+            // 門廊柱子
+            const pillarGeo = new THREE.CylinderGeometry(0.15, 0.15, 4.5, 8);
+            const pillarMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.wall,
+                roughness: 0.6
+            });
+            const pillar1 = new THREE.Mesh(pillarGeo, pillarMat);
+            pillar1.position.set(-1.7, 2.85, 5.3);
+            pillar1.castShadow = true;
+            houseGroup.add(pillar1);
+            
+            const pillar2 = pillar1.clone();
+            pillar2.position.x = 1.7;
+            houseGroup.add(pillar2);
+            
+            // 門廊頂棚
+            const awningGeo = new THREE.BoxGeometry(4.5, 0.15, 2.5);
+            const awning = new THREE.Mesh(awningGeo, roofMat);
+            awning.position.set(0, 5.1, 4.8);
+            awning.castShadow = true;
+            houseGroup.add(awning);
+            
+            // === 8. 台階 ===
+            const stepGeo = new THREE.BoxGeometry(2.5, 0.2, 0.5);
+            const stepMat = new THREE.MeshStandardMaterial({ 
+                color: Colors.pathStone,
+                roughness: 0.9
+            });
+            for (let i = 0; i < 2; i++) {
+                const step = new THREE.Mesh(stepGeo, stepMat);
+                step.position.set(0, 0.1 + i * 0.2, 5.5 + i * 0.5);
+                step.receiveShadow = true;
+                houseGroup.add(step);
+            }
+
+            scene.add(houseGroup);
+        }
+
+        function createLowPolyPlant() {
+            const plantGroup = new THREE.Group();
+            const stemGeo = new THREE.CylinderGeometry(0.05, 0.08, 0.6, 5);
+            const stemMat = new THREE.MeshStandardMaterial({ color: Colors.plantStem, flatShading: true });
+            const stem = new THREE.Mesh(stemGeo, stemMat);
+            stem.position.y = 0.3;
+            stem.castShadow = true;
+            plantGroup.add(stem);
+
+            const leafGeo = new THREE.ConeGeometry(0.25, 0.7, 4);
+            const leafColor = Math.random() > 0.5 ? Colors.plantLeafLight : Colors.plantLeafDark;
+            const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, flatShading: true, roughness: 0.8 });
+
+            const numLeaves = 4 + Math.floor(Math.random() * 3);
+            for (let k = 0; k < numLeaves; k++) {
+                const leaf = new THREE.Mesh(leafGeo, leafMat);
+                leaf.position.y = 0.2 + Math.random() * 0.3;
+                leaf.rotation.x = Math.PI / 3 + (Math.random() - 0.5) * 0.2;
+                leaf.rotation.y = (k / numLeaves) * Math.PI * 2 + Math.random() * 0.5;
+                leaf.scale.set(1, 0.4, 1.5);
+                leaf.castShadow = true;
+                plantGroup.add(leaf);
+            }
+            return plantGroup;
+        }
+
+        function createDetailedSprinkler() {
+            const sprinklerGroup = new THREE.Group();
+            const baseGeo = new THREE.CylinderGeometry(0.6, 0.7, 0.3, 16);
+            const baseMat = new THREE.MeshStandardMaterial({ color: Colors.concrete, roughness: 0.9 });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            base.position.y = 0.15;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            sprinklerGroup.add(base);
+
+            const standGeo = new THREE.CylinderGeometry(0.15, 0.15, sprinklerHeight - 0.3, 12);
+            const standMat = new THREE.MeshStandardMaterial({ color: Colors.metal, metalness: 0.7, roughness: 0.2 });
+            const stand = new THREE.Mesh(standGeo, standMat);
+            stand.position.y = (sprinklerHeight - 0.3) / 2 + 0.3;
+            stand.castShadow = true;
+            sprinklerGroup.add(stand);
+
+            sprinklerHead = new THREE.Group();
+            sprinklerHead.position.y = sprinklerHeight;
+
+            const headBodyGeo = new THREE.BoxGeometry(1.0, 0.3, 0.4);
+            const headBodyMat = new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.5, roughness: 0.5 });
+            const headBody = new THREE.Mesh(headBodyGeo, headBodyMat);
+            headBody.castShadow = true;
+            sprinklerHead.add(headBody);
+
+            const capGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.1, 12);
+            const cap = new THREE.Mesh(capGeo, standMat);
+            cap.position.y = 0.2;
+            sprinklerHead.add(cap);
+
+            const nozzleGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.2, 8);
+            const nozzleMat = new THREE.MeshStandardMaterial({ color: Colors.nozzleRed });
+            
+            const nozzle1 = new THREE.Mesh(nozzleGeo, nozzleMat);
+            nozzle1.rotation.z = Math.PI / 2;
+            nozzle1.position.x = 0.6;
+            sprinklerHead.add(nozzle1);
+
+            const nozzle2 = new THREE.Mesh(nozzleGeo, nozzleMat);
+            nozzle2.rotation.z = -Math.PI / 2;
+            nozzle2.position.x = -0.6;
+            sprinklerHead.add(nozzle2);
+
+            sprinklerGroup.add(sprinklerHead);
+            scene.add(sprinklerGroup);
+        }
+
+        function createWaterSystem() {
+            const geometry = new THREE.BufferGeometry();
+            const positions = [];
+            particleVelocities = [];
+
+            for (let i = 0; i < particleCount; i++) {
+                positions.push(0, -10, 0); 
+                particleVelocities.push({ x: 0, y: 0, z: 0, active: false });
+            }
+
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+
+            const material = new THREE.PointsMaterial({
+                color: Colors.water,
+                size: 0.2,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+        }
+
+        function toggleSprinkler() {
+            // 透過 WebSocket 發送灑水器控制指令
+            sendMessage({
+                type: 'toggle_sprinkler',
+                value: !isSprinkling
+            });
+            
+            // 立即更新本地狀態（樂觀更新）
+            isSprinkling = !isSprinkling;
+            const btn = document.getElementById('toggle-sprinkler');
+            if (isSprinkling) {
+                btn.textContent = "🛑 關閉灑水器";
+                btn.classList.add("active");
+            } else {
+                btn.textContent = "💧 開啟灑水器";
+                btn.classList.remove("active");
+            }
+        }
+
+        function updateSprinklerParticles(deltaTime) {
+            const positions = particleSystem.geometry.attributes.position.array;
+            const rotationSpeed = 2.5;
+            
+            if (isSprinkling) {
+                sprinklerHead.rotation.y += rotationSpeed * deltaTime;
+            }
+
+            const angle = sprinklerHead.rotation.y;
+            let activeCount = 0;
+            const particlesPerFrame = 15; 
+
+            for (let i = 0; i < particleCount; i++) {
+                const idx = i * 3;
+                let p = particleVelocities[i];
+
+                if (p.active) {
+                    positions[idx] += p.x * deltaTime * 10;
+                    positions[idx + 1] += p.y * deltaTime * 10;
+                    positions[idx + 2] += p.z * deltaTime * 10;
+                    p.y -= gravity * deltaTime * 5;
+
+                    if (positions[idx + 1] < 0) {
+                        p.active = false;
+                        positions[idx + 1] = -10;
+                    }
+                } else if (isSprinkling) {
+                    if (activeCount < particlesPerFrame && Math.random() > 0.2) { 
+                        p.active = true;
+                        activeCount++;
+                        positions[idx] = 0;
+                        positions[idx + 1] = sprinklerHeight;
+                        positions[idx + 2] = 0;
+
+                        const side = Math.random() > 0.5 ? 1 : -1;
+                        const currentAngle = angle + (side === 1 ? 0 : Math.PI);
+                        const spread = 0.4;
+                        const randomAngle = currentAngle + (Math.random() * spread - spread/2);
+                        
+                        const speed = 0.3 + Math.random() * 1.9; 
+                        p.x = Math.cos(randomAngle) * speed;
+                        p.y = 0.3 + Math.random() * 0.9; 
+                        p.z = -Math.sin(randomAngle) * speed;
+                    }
+                } else {
+                    positions[idx + 1] = -10;
+                }
+            }
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const deltaTime = clock.getDelta();
+            controls.update();
+            updateSprinklerParticles(deltaTime);
+            updateRain(deltaTime); // 更新天氣雨
+            updateClouds(deltaTime); // 更新雲朵移動
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
