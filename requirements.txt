@@ -1,0 +1,13 @@
+# IoT 智慧農業專案 - Python 套件需求
+
+# IoTtalk 核心套件
+requests>=2.31.0
+paho-mqtt~=2.1.0
+
+# Web 爬蟲套件
+selenium>=4.0.0
+beautifulsoup4>=4.12.0
+lxml>=4.9.0
+
+# WebSocket 通訊
+websockets>=12.0
